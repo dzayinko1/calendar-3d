@@ -14,6 +14,7 @@
   canvas#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
   canvas#scene.hand{cursor:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cpath d='M2 32 L4 23 L23 4 L30 11 L11 30 Z' fill='%23ff2d42' stroke='%23200' stroke-width='1.5'/%3E%3Cpath d='M2 32 L4 23 L11 30 Z' fill='%23222'/%3E%3C/svg%3E") 2 32,pointer}
   #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.65) 100%)}
+  @media (pointer:coarse){ #grain{display:none} }
   #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.09;mix-blend-mode:overlay;animation:grain .9s steps(6) infinite}
   @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-5%,-2%)}80%{transform:translate(4%,4%)}100%{transform:translate(0,0)}}
   .hud{position:fixed;z-index:3;pointer-events:none}
@@ -56,6 +57,8 @@
   @keyframes tipin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
   #hint{left:clamp(16px,4vw,56px);bottom:28px;max-width:230px;font:italic 400 14px/1.4 'PT Serif',serif;opacity:.7;transition:opacity .8s}
   #hint.off{opacity:0}
+  #count,#top,#machine{transition:opacity .35s} body.zoom #count,body.zoom #top,body.zoom #machine{opacity:0;pointer-events:none}
+  body.zoom #hint{opacity:1;background:#000c;color:#fff;padding:10px 14px;border-radius:6px;left:16px;right:16px;max-width:none;width:auto}
   #tools{position:fixed;z-index:4;right:clamp(16px,4vw,56px);bottom:26px;display:flex;gap:8px}
   #tools button{font:400 15px 'PT Serif',serif;background:rgba(255,255,255,.06);color:#e9dfcf;border:1px solid rgba(255,255,255,.25);padding:8px 14px;cursor:pointer;transition:.2s}
   #tools button b{font-weight:700;color:#ff5a68;margin-right:6px}
@@ -262,8 +265,8 @@ function backCanvas(tl,tdy){
 /* ───────── сцена ───────── */
 const cv=$('scene');
 const TOUCH=matchMedia('(pointer:coarse)').matches;
-const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,logarithmicDepthBuffer:TOUCH,precision:'highp'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?3:2));
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 renderer.shadowMap.enabled=!TOUCH; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(28,1,.1,100);
@@ -318,8 +321,8 @@ MONTHS.forEach((M,mi)=>{
     const fMesh=new THREE.Mesh(faceGeo,fm); fMesh.position.z=.0405; fm.polygonOffset=true; fm.polygonOffsetFactor=-2; fm.polygonOffsetUnits=-4; fMesh.receiveShadow=true; flipG.add(fMesh);
     const backMat=new THREE.MeshStandardMaterial({color:'#1b1410',roughness:.7}); const bMesh=new THREE.Mesh(faceGeo,backMat); bMesh.position.z=-.0405; bMesh.rotation.x=Math.PI; flipG.add(bMesh);
     const R=rng(d*13+7+mi);
-    const inkX=new THREE.Mesh(inkGeo,inkMat(X_TEX[(R()*6)|0])); inkX.position.z=.0435; inkX.rotation.z=J(R,.2); inkX.scale.setScalar(.98+R()*.1); inkX.renderOrder=3; inkX.visible=false; flipG.add(inkX);
-    const inkO=new THREE.Mesh(ringGeo,inkMat(O_TEX[(R()*3)|0],'#a30c1c','#ff3a50')); inkO.position.z=.0465; inkO.rotation.z=J(R,.06); inkO.renderOrder=4; flipG.add(inkO);
+    const inkX=new THREE.Mesh(inkGeo,inkMat(X_TEX[(R()*6)|0])); inkX.position.z=.045; inkX.rotation.z=J(R,.2); inkX.scale.setScalar(.98+R()*.1); inkX.renderOrder=3; inkX.visible=false; flipG.add(inkX);
+    const inkO=new THREE.Mesh(ringGeo,inkMat(O_TEX[(R()*3)|0],'#a30c1c','#ff3a50')); inkO.position.z=.05; inkO.rotation.z=J(R,.06); inkO.renderOrder=4; flipG.add(inkO);
     const glow=null; if(gold) fm.emissive.set('#7a4a05');
     const tl={day,d,active,gold,kind:kd,date,tile,tilt,flipG,tx,ty,fm,backMat,inkX,inkO,glow,
       press:0,hv:0,tiltX:0,tiltY:0,flip:{x:0,v:0},flipT:0,ink:0,inkT:0,strokes:[],scrubP:-1,inkSpeed:0,inkDelay:0,circ:0,circT:0,circDelay:0,back:null,dirty:true,page:mi};
@@ -335,10 +338,12 @@ const save=()=>{ const o={}; tiles.forEach(t=>{ if(t.strokes.length) o[t.d]=t.st
 let inside=false, tipFor=null; const tipEl=document.getElementById('tip'), _tp=new THREE.Vector3(), _tv=new THREE.Vector3();
 let cur=0, want=0, turn=null, lastMove=-1e9, mouse={x:0,y:0}, ms={x:0,y:0}, flipped=null, wasHover=null;
 let viewW=1, viewH=1;
+let baseDist=30, zoomTile=null, zoomOutAt=0;
+const _zw=new THREE.Vector3();
 function resize(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
   const fitH=camera.aspect<.9?8.05/camera.aspect:Math.max(PH*1.22,(PW*1.16)/camera.aspect), dist=fitH/2/Math.tan(THREE.MathUtils.degToRad(14));
-  camera.position.set(0,0,dist); camera.near=dist*.35; camera.far=dist*3; camera.updateProjectionMatrix();
+  baseDist=dist; if(!zoomTile){ camera.position.set(0,0,dist); camera.near=dist*.8; camera.far=dist*1.3+4; camera.updateProjectionMatrix(); }
   cal.position.x=camera.aspect>1.5?fitH*camera.aspect*.075:0; cal.position.y=camera.aspect<.9?-fitH*.01:0;
 }
 addEventListener('resize',resize); resize();
@@ -373,7 +378,7 @@ const markLog=[];
 function _unused(t){ t.inkX.material.uniforms.uMap.value=X_TEX[(Math.random()*X_TEX.length)|0]; t.inkX.rotation.z=(Math.random()-.5)*.4; t.inkX.scale.setScalar(.95+Math.random()*.12); }
 function drawStrokes(t,live){
   const all=live?[...t.strokes,live]:t.strokes;
-  if(!t.sm){ t.sm=new THREE.Mesh(inkGeo,inkMat(null)); t.sm.material.uniforms.uProg.value=1.02; t.sm.position.z=.0445; t.sm.renderOrder=3; t.inkX.parent.add(t.sm); }
+  if(!t.sm){ t.sm=new THREE.Mesh(inkGeo,inkMat(null)); t.sm.material.uniforms.uProg.value=1.02; t.sm.position.z=.047; t.sm.renderOrder=3; t.inkX.parent.add(t.sm); }
   t.sm.visible=all.length>0; if(!all.length) return;
   const U=(x,y)=>[x/1.12+.5,y/1.12+.5];
   const tex=inkTexture(all.map((st,k)=>{ const R=rng(t.d*13+k*7+1); return {pts:line(R,U(st[0],st[1]),U(st[2],st[3]),6,.03,.006),w:.04}; }),live?144:192);
@@ -381,7 +386,7 @@ function drawStrokes(t,live){
 const strokeLen=t=>t.strokes.reduce((a,q)=>a+Math.hypot(q[2]-q[0],q[3]-q[1]),0);
 const isFull=t=>t.strokes.length>=2&&strokeLen(t)>=.55;
 function setStrokes(t,list){ t.strokes=list; if(isFull(t)){ marks.add(t.d); t.inkT=1; } else { marks.delete(t.d); t.inkT=0; } drawStrokes(t); }
-function completeMark(t){ marks.add(t.d); markLog.push(t); t.inkT=1; t.press=.8; save(); refreshHud(); }
+function completeMark(t){ if(zoomTile===t) zoomOutAt=performance.now()+700; marks.add(t.d); markLog.push(t); t.inkT=1; t.press=.8; save(); refreshHud(); }
 function eraseMark(t){ if(!t.strokes.length) return;
   if(marks.has(t.d)&&marks.has(t.d+1)){ nudge('Стереть можно только последний зачёркнутый день'); return; } for(let i=markLog.length-1;i>=0;i--) if(markLog[i]===t) markLog.splice(i,1);
   setStrokes(t,[]); t.press=.6; save(); refreshHud(); }
@@ -431,7 +436,7 @@ let scrub=null;   // {t, start:[x,y], end:[x,y], on}
 const MIN_LINE=.3;
 const canMark=t=>t.d===0||marks.has(t.d-1);
 let hintTimer=0; function nudge(msg){ const h=$('hint'); h.textContent=msg; h.classList.remove('off'); h.classList.add('warn'); clearTimeout(hintTimer); hintTimer=setTimeout(()=>{ h.classList.remove('warn'); h.textContent=HINT; refreshHud(); },2600); }
-if(TOUCH) $('hint').textContent='Зачеркни день: прижми и веди пальцем по нему. Нужно две линии. Короткое касание: подробности.';
+if(TOUCH) $('hint').textContent='Коснись дня, он приблизится. Проведи по нему пальцем две линии. Коснись рядом, чтобы вернуться.';
 const HINT=$('hint').textContent;
 cv.addEventListener('pointerdown',e=>{
   mouse.x=e.clientX/innerWidth*2-1; mouse.y=-(e.clientY/innerHeight)*2+1; lastMove=performance.now();
@@ -439,6 +444,13 @@ cv.addEventListener('pointerdown',e=>{
   if(flipped){ closeFlip(); down=null; return; }
   const t=pickTile(mouse.x,mouse.y);
   if(e.shiftKey){ if(t) eraseMark(t); down=null; return; }
+  if(TOUCH){   // на телефоне день сначала приближается, чтобы им было удобно рисовать пальцем
+    if(zoomTile&&t!==zoomTile){ zoomTile=null; zoomOutAt=0; down=null; return; }
+    if(!zoomTile){ if(!t) return;
+      if(!isFull(t)&&!canMark(t)){ t.press=1; nudge('Сначала зачеркни предыдущий день'); down=null; return; }
+      zoomTile=t; zoomOutAt=0; down=null;
+      const hn=t.kind==='hol'?HOLIDAYS[ymd(t.date)]:''; nudge((hn?hn+'. ':'')+'Проведи две линии пальцем. Коснись рядом, чтобы вернуться.'); return; }
+  }
   if(tool==='erase'){ erasing=true; erasedAny=false; down=null; if(t) eraseAt(t); return; }
   if(!t) return;
   if(!isFull(t)&&!canMark(t)){ t.press=1; nudge('Сначала зачеркни предыдущий день'); down=null; return; }
@@ -484,7 +496,7 @@ let last=performance.now(), T0=last;
 function frame(now){
   const dt=Math.min(.25,(now-last)/1000), time=(now-T0)/1000; last=now;
   // курсор или «автопилот»
-  const idle=!inside&&now-lastMove>3500, tgx=idle?Math.sin(time*.45)*.55:mouse.x, tgy=idle?Math.cos(time*.32)*.3:mouse.y;
+  const idle=!TOUCH&&!inside&&now-lastMove>3500, tgx=idle?Math.sin(time*.45)*.55:(TOUCH?0:mouse.x), tgy=idle?Math.cos(time*.32)*.3:(TOUCH?0:mouse.y);
   const k=1-Math.exp(-dt*(idle?1.5:10)); ms.x+=(tgx-ms.x)*k; ms.y+=(tgy-ms.y)*k;
   cal.rotation.y+=((ms.x*(TOUCH?.025:.13))-cal.rotation.y)*(1-Math.exp(-dt*4));
   cal.rotation.x+=((-.03*(TOUCH?.2:1)-ms.y*(TOUCH?.02:.09)+Math.sin(time*.7)*(TOUCH?.001:.006))-cal.rotation.x)*(1-Math.exp(-dt*4));
@@ -547,6 +559,13 @@ function frame(now){
     if(t.active&&!t.gold) t.fm.color.setScalar(lerp(1,.6,smooth(0,1,t.ink)));
     if(t.gold) t.fm.emissiveIntensity=.35+Math.sin(time*2.2)*.25;
   });
+  { // приближение к дню на телефоне
+    if(zoomOutAt&&now>zoomOutAt){ zoomOutAt=0; zoomTile=null; }
+    if(document.body.classList.contains('zoom')!==!!zoomTile) document.body.classList.toggle('zoom',!!zoomTile);
+    let tx=0,ty=0,tz=baseDist;
+    if(zoomTile){ zoomTile.tile.getWorldPosition(_zw); tx=_zw.x; ty=_zw.y; tz=_zw.z+1.18/(2*Math.tan(THREE.MathUtils.degToRad(14))*camera.aspect); }
+    const kz=1-Math.exp(-dt*9), c=camera.position;
+    if(Math.abs(c.x-tx)+Math.abs(c.y-ty)+Math.abs(c.z-tz)>.002){ c.x+=(tx-c.x)*kz; c.y+=(ty-c.y)*kz; c.z+=(tz-c.z)*kz; camera.near=Math.max(.3,c.z*.8); camera.far=c.z*1.3+4; camera.updateProjectionMatrix(); } }
   renderer.render(scene,camera);
 }
 try{ const saved=JSON.parse(localStorage.getItem(KEY)||'{}'); tiles.forEach(t=>{ const v=saved[t.d]; if(Array.isArray(v)&&v.every(q=>Array.isArray(q)&&q.length===4)){ setStrokes(t,v.slice(0,2)); t.ink=t.inkT; } }); }catch(e){}
