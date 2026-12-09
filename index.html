@@ -304,8 +304,8 @@ MONTHS.forEach((M,mi)=>{
   const page=new THREE.Group(); page.position.set(0,HINGE_Y,ZP(mi)); cal.add(page);
   const sheet=new THREE.Group(); sheet.position.y=-HINGE_Y; page.add(sheet);   // начало координат — центр листа
   const body=new THREE.Mesh(pageGeo,pageMat); body.castShadow=body.receiveShadow=true; sheet.add(body);
-  const front=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({map:printPage(mi),roughness:.88})); front.position.z=.0206; front.receiveShadow=true; sheet.add(front);
-  const back=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({color:'#e3d9c3',roughness:.9})); back.position.z=-.0206; back.rotation.y=Math.PI; sheet.add(back);
+  const front=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({map:printPage(mi),roughness:.88})); front.position.z=.0226; front.material.polygonOffset=true; front.material.polygonOffsetFactor=-2; front.material.polygonOffsetUnits=-4; front.receiveShadow=true; sheet.add(front);
+  const back=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({color:'#e3d9c3',roughness:.9})); back.position.z=-.0226; back.rotation.y=Math.PI; sheet.add(back);
   const off=(new Date(M.y,M.m,1).getDay()+6)%7, dim=new Date(M.y,M.m+1,0).getDate();
   const pg={page,sheet,p:0,tiles:[]}; pages.push(pg);
   for(let i=0;i<35;i++){
@@ -315,11 +315,11 @@ MONTHS.forEach((M,mi)=>{
     const tilt=new THREE.Group(), flipG=new THREE.Group(); tile.add(tilt); tilt.add(flipG);
     const bm=new THREE.Mesh(bodyGeo,gold?bodyGold:!active?bodyDim:kd==='hol'?bodyHol:kd==='wkd'?bodyWkd:bodyMat); bm.castShadow=bm.receiveShadow=true; flipG.add(bm);
     const fm=new THREE.MeshStandardMaterial({map:frontTex(day,kd,gold),roughness:gold?.4:.8,metalness:gold?.5:0,color:active?'#ffffff':'#6b645b'});
-    const fMesh=new THREE.Mesh(faceGeo,fm); fMesh.position.z=.0375; fMesh.receiveShadow=true; flipG.add(fMesh);
-    const backMat=new THREE.MeshStandardMaterial({color:'#1b1410',roughness:.7}); const bMesh=new THREE.Mesh(faceGeo,backMat); bMesh.position.z=-.0375; bMesh.rotation.x=Math.PI; flipG.add(bMesh);
+    const fMesh=new THREE.Mesh(faceGeo,fm); fMesh.position.z=.0405; fm.polygonOffset=true; fm.polygonOffsetFactor=-2; fm.polygonOffsetUnits=-4; fMesh.receiveShadow=true; flipG.add(fMesh);
+    const backMat=new THREE.MeshStandardMaterial({color:'#1b1410',roughness:.7}); const bMesh=new THREE.Mesh(faceGeo,backMat); bMesh.position.z=-.0405; bMesh.rotation.x=Math.PI; flipG.add(bMesh);
     const R=rng(d*13+7+mi);
-    const inkX=new THREE.Mesh(inkGeo,inkMat(X_TEX[(R()*6)|0])); inkX.position.z=.042; inkX.rotation.z=J(R,.2); inkX.scale.setScalar(.98+R()*.1); inkX.renderOrder=3; inkX.visible=false; flipG.add(inkX);
-    const inkO=new THREE.Mesh(ringGeo,inkMat(O_TEX[(R()*3)|0],'#a30c1c','#ff3a50')); inkO.position.z=.046; inkO.rotation.z=J(R,.06); inkO.renderOrder=4; flipG.add(inkO);
+    const inkX=new THREE.Mesh(inkGeo,inkMat(X_TEX[(R()*6)|0])); inkX.position.z=.0435; inkX.rotation.z=J(R,.2); inkX.scale.setScalar(.98+R()*.1); inkX.renderOrder=3; inkX.visible=false; flipG.add(inkX);
+    const inkO=new THREE.Mesh(ringGeo,inkMat(O_TEX[(R()*3)|0],'#a30c1c','#ff3a50')); inkO.position.z=.0465; inkO.rotation.z=J(R,.06); inkO.renderOrder=4; flipG.add(inkO);
     const glow=null; if(gold) fm.emissive.set('#7a4a05');
     const tl={day,d,active,gold,kind:kd,date,tile,tilt,flipG,tx,ty,fm,backMat,inkX,inkO,glow,
       press:0,hv:0,tiltX:0,tiltY:0,flip:{x:0,v:0},flipT:0,ink:0,inkT:0,strokes:[],scrubP:-1,inkSpeed:0,inkDelay:0,circ:0,circT:0,circDelay:0,back:null,dirty:true,page:mi};
@@ -338,7 +338,7 @@ let viewW=1, viewH=1;
 function resize(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
   const fitH=camera.aspect<.9?8.05/camera.aspect:Math.max(PH*1.22,(PW*1.16)/camera.aspect), dist=fitH/2/Math.tan(THREE.MathUtils.degToRad(14));
-  camera.position.set(0,0,dist); camera.updateProjectionMatrix();
+  camera.position.set(0,0,dist); camera.near=dist*.35; camera.far=dist*3; camera.updateProjectionMatrix();
   cal.position.x=camera.aspect>1.5?fitH*camera.aspect*.075:0; cal.position.y=camera.aspect<.9?-fitH*.01:0;
 }
 addEventListener('resize',resize); resize();
@@ -373,7 +373,7 @@ const markLog=[];
 function _unused(t){ t.inkX.material.uniforms.uMap.value=X_TEX[(Math.random()*X_TEX.length)|0]; t.inkX.rotation.z=(Math.random()-.5)*.4; t.inkX.scale.setScalar(.95+Math.random()*.12); }
 function drawStrokes(t,live){
   const all=live?[...t.strokes,live]:t.strokes;
-  if(!t.sm){ t.sm=new THREE.Mesh(inkGeo,inkMat(null)); t.sm.material.uniforms.uProg.value=1.02; t.sm.position.z=.043; t.sm.renderOrder=3; t.inkX.parent.add(t.sm); }
+  if(!t.sm){ t.sm=new THREE.Mesh(inkGeo,inkMat(null)); t.sm.material.uniforms.uProg.value=1.02; t.sm.position.z=.0445; t.sm.renderOrder=3; t.inkX.parent.add(t.sm); }
   t.sm.visible=all.length>0; if(!all.length) return;
   const U=(x,y)=>[x/1.12+.5,y/1.12+.5];
   const tex=inkTexture(all.map((st,k)=>{ const R=rng(t.d*13+k*7+1); return {pts:line(R,U(st[0],st[1]),U(st[2],st[3]),6,.03,.006),w:.04}; }),live?144:192);
