@@ -75,7 +75,7 @@
     #machine{bottom:calc(16px + env(safe-area-inset-bottom))} #machine label{font-size:12px}
     #slider{width:84vw;height:4px} #slider::-webkit-slider-thumb{width:14px;height:34px}
     #count{top:76px;left:0;right:0;transform:none;text-align:center;display:flex;flex-direction:column;align-items:center}
-    #count small,#stat,#legend{display:none} #num{font-size:84px;margin:0} #unit{font-size:24px;margin:0 0 6px} #bar{display:none}
+    #count small,#stat,#legend{display:none} #num{font-size:104px;margin:0} #unit{font-size:24px;margin:0 0 6px} #bar{display:none}
     #top .tag{display:none} #top{justify-content:center}
   }
 </style>
@@ -262,9 +262,10 @@ function backCanvas(tl,tdy){
 /* ───────── сцена ───────── */
 const cv=$('scene');
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?3:2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=!TOUCH; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(28,1,.1,100);
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture; scene.environmentIntensity=.3;
 scene.add(new THREE.HemisphereLight('#ffe6cc','#150d0a',.55));
@@ -336,9 +337,9 @@ let cur=0, want=0, turn=null, lastMove=-1e9, mouse={x:0,y:0}, ms={x:0,y:0}, flip
 let viewW=1, viewH=1;
 function resize(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
-  const fitH=Math.max(PH*1.22,(PW*1.16)/camera.aspect), dist=fitH/2/Math.tan(THREE.MathUtils.degToRad(14));
+  const fitH=camera.aspect<.9?8.05/camera.aspect:Math.max(PH*1.22,(PW*1.16)/camera.aspect), dist=fitH/2/Math.tan(THREE.MathUtils.degToRad(14));
   camera.position.set(0,0,dist); camera.updateProjectionMatrix();
-  cal.position.x=camera.aspect>1.5?fitH*camera.aspect*.075:0; cal.position.y=camera.aspect<.9?-fitH*.04:0;
+  cal.position.x=camera.aspect>1.5?fitH*camera.aspect*.075:0; cal.position.y=camera.aspect<.9?-fitH*.01:0;
 }
 addEventListener('resize',resize); resize();
 
@@ -430,6 +431,7 @@ let scrub=null;   // {t, start:[x,y], end:[x,y], on}
 const MIN_LINE=.3;
 const canMark=t=>t.d===0||marks.has(t.d-1);
 let hintTimer=0; function nudge(msg){ const h=$('hint'); h.textContent=msg; h.classList.remove('off'); h.classList.add('warn'); clearTimeout(hintTimer); hintTimer=setTimeout(()=>{ h.classList.remove('warn'); h.textContent=HINT; refreshHud(); },2600); }
+if(TOUCH) $('hint').textContent='Зачеркни день: прижми и веди пальцем по нему. Нужно две линии. Короткое касание: подробности.';
 const HINT=$('hint').textContent;
 cv.addEventListener('pointerdown',e=>{
   mouse.x=e.clientX/innerWidth*2-1; mouse.y=-(e.clientY/innerHeight)*2+1; lastMove=performance.now();
@@ -484,8 +486,8 @@ function frame(now){
   // курсор или «автопилот»
   const idle=!inside&&now-lastMove>3500, tgx=idle?Math.sin(time*.45)*.55:mouse.x, tgy=idle?Math.cos(time*.32)*.3:mouse.y;
   const k=1-Math.exp(-dt*(idle?1.5:10)); ms.x+=(tgx-ms.x)*k; ms.y+=(tgy-ms.y)*k;
-  cal.rotation.y+=((ms.x*.13)-cal.rotation.y)*(1-Math.exp(-dt*4));
-  cal.rotation.x+=((-.03-ms.y*.09+Math.sin(time*.7)*.006)-cal.rotation.x)*(1-Math.exp(-dt*4));
+  cal.rotation.y+=((ms.x*(TOUCH?.025:.13))-cal.rotation.y)*(1-Math.exp(-dt*4));
+  cal.rotation.x+=((-.03*(TOUCH?.2:1)-ms.y*(TOUCH?.02:.09)+Math.sin(time*.7)*(TOUCH?.001:.006))-cal.rotation.x)*(1-Math.exp(-dt*4));
   // листы
   // 1) если надо перелистнуть, сначала дожидаемся, пока перевёрнутая плитка ляжет обратно
   if(!turn&&cur!==want){ closeFlip();
