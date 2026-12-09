@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Обратный отсчёт — до 26 февраля</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Old+Standard+TT:wght@400;700&family=PT+Serif:wght@400;700&family=Marck+Script&display=swap" rel="stylesheet">
+<style>
+  :root{--red:#ff2d42;--ink:#f3ece0}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#0a0807;color:var(--ink);font-family:'PT Serif',Georgia,serif;overscroll-behavior:none}
+  #bg{position:fixed;inset:0;background:radial-gradient(70% 60% at 55% 45%,#2a1812 0%,#0a0807 75%)}
+  canvas#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  canvas#scene.hand{cursor:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cpath d='M2 32 L4 23 L23 4 L30 11 L11 30 Z' fill='%23ff2d42' stroke='%23200' stroke-width='1.5'/%3E%3Cpath d='M2 32 L4 23 L11 30 Z' fill='%23222'/%3E%3C/svg%3E") 2 32,pointer}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.65) 100%)}
+  #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.09;mix-blend-mode:overlay;animation:grain .9s steps(6) infinite}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-5%,-2%)}80%{transform:translate(4%,4%)}100%{transform:translate(0,0)}}
+  .hud{position:fixed;z-index:3;pointer-events:none}
+  .hud button,.hud input,.hud a{pointer-events:auto}
+  #top{top:0;left:0;right:0;padding:22px clamp(16px,4vw,56px);display:flex;justify-content:space-between;align-items:center}
+  .tag{font:700 12px 'PT Serif';display:flex;gap:10px;align-items:center;opacity:.9}
+  }
+  #nav{display:flex;gap:8px;align-items:center}
+  .pill{border:1px solid #f3ece033;background:#0a080799;color:var(--ink);font:700 11px 'PT Serif';padding:9px 14px;border-radius:0;cursor:pointer;transition:.2s;}
+  .pill:hover{border-color:var(--red)} .pill.on{background:var(--red);border-color:var(--red);color:#fff}
+  .arr{width:38px;height:38px;padding:0;font-size:16px}
+  #count{left:clamp(16px,4vw,56px);top:50%;transform:translateY(-50%)}
+  #count small{display:block;font:700 12px 'PT Serif';opacity:.7}
+  #num{font:700 clamp(110px,17vw,230px)/.9 Oswald,'DIN Condensed',Impact,sans-serif;color:var(--red);font-variant-numeric:tabular-nums;margin:6px 0}
+  #unit{font:600 clamp(26px,3vw,40px) 'Marck Script',cursive;margin-bottom:16px}
+  #bar{width:min(260px,30vw);height:4px;background:#f3ece022;overflow:hidden}
+  #bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2d42,#ff7a45);transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  #stat{font:500 13px 'PT Serif';opacity:.65;margin-top:10px;max-width:260px}
+  #legend{display:flex;flex-direction:column;gap:7px;margin-top:16px;font:600 13px 'PT Serif'}
+  #legend i{display:inline-block;width:13px;height:13px;border:1px solid #f3ece066;background:var(--c);margin-right:9px;vertical-align:-2px}
+  #legend b{font:700 15px 'Old Standard TT',serif;margin-left:4px;opacity:.9}
+  #machine{left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:9px}
+  #machine label{font:700 11px 'PT Serif';opacity:.7;display:flex;gap:12px;align-items:center}
+  #machine label button{font:inherit;color:var(--red);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  #slider{-webkit-appearance:none;appearance:none;width:min(560px,78vw);height:3px;background:#f3ece044;outline:0}
+  #slider::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:28px;background:var(--red);border:0;cursor:grab}
+  #slider::-moz-range-thumb{width:10px;height:28px;border-radius:0;background:var(--red);border:0;cursor:grab}
+  #tip{position:fixed;left:0;top:0;z-index:4;pointer-events:none;width:252px;background:#f3ead8;color:#1a1410;padding:13px 16px 12px;border-top:5px solid #0c7a43;
+    box-shadow:0 18px 34px #000a;opacity:0;transform-origin:50% 100%;transition:opacity .2s}
+  #tip::after{content:"";position:absolute;left:50%;bottom:-7px;width:13px;height:13px;background:#f3ead8;transform:translateX(-50%) rotate(45deg)}
+  #tip.below{transform-origin:50% 0;border-top-color:#f3ead8;border-bottom:5px solid #0c7a43;padding-top:12px;padding-bottom:13px}
+  #tip.below::after{bottom:auto;top:-7px}
+  #tip.on{opacity:1}
+  #tip b{display:block;font:700 12px 'PT Serif',serif;color:#0c7a43;margin-bottom:5px}
+  #tip h3{font:700 23px/1.08 'Old Standard TT',serif;margin-bottom:7px}
+  #tip p{font:400 13px/1.38 'PT Serif',serif;color:#3b3128}
+  #tip em{display:block;margin-top:9px;padding-top:7px;border-top:1px solid #1a141033;font:400 16px 'Marck Script',cursive;color:#b3202e;font-style:normal}
+  #tip.on h3,#tip.on p,#tip.on em,#tip.on b{animation:tipin .45s cubic-bezier(.2,.9,.3,1) both}
+  #tip.on h3{animation-delay:.04s} #tip.on p{animation-delay:.09s} #tip.on em{animation-delay:.14s}
+  @keyframes tipin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  #hint{left:clamp(16px,4vw,56px);bottom:28px;max-width:230px;font:italic 400 14px/1.4 'PT Serif',serif;opacity:.7;transition:opacity .8s}
+  #hint.off{opacity:0}
+  #tools{position:fixed;z-index:4;right:clamp(16px,4vw,56px);bottom:26px;display:flex;gap:8px}
+  #tools button{font:400 15px 'PT Serif',serif;background:rgba(255,255,255,.06);color:#e9dfcf;border:1px solid rgba(255,255,255,.25);padding:8px 14px;cursor:pointer;transition:.2s}
+  #tools button b{font-weight:700;color:#ff5a68;margin-right:6px}
+  #tools button.on{background:#e9dfcf;color:#2a1c12} #tools button.on b{color:#c2182b}
+  #tools button:hover{border-color:#fff}
+  canvas#scene.erase{cursor:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cg transform='rotate(-35 22 22)'%3E%3Crect x='6' y='12' width='32' height='20' rx='3' fill='%23f3a6b0' stroke='%23402' stroke-width='1.5'/%3E%3Crect x='6' y='12' width='11' height='20' rx='3' fill='%233b6fd1' stroke='%23402' stroke-width='1.5'/%3E%3Crect x='30' y='12' width='8' height='20' rx='3' fill='%23fbd0d6'/%3E%3C/g%3E%3C/svg%3E") 8 34,cell}
+  #hint.warn{opacity:1;color:#ff5a68}
+  #machine label button+button{margin-left:6px}
+  @media (hover:none){ #tools button b{display:none} }
+  #loader{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#0a0807;font:400 30px 'Marck Script',cursive;transition:opacity .7s}
+  #loader.done{opacity:0;pointer-events:none}
+  @media (max-width:899px){
+    #hint{left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom));max-width:none;text-align:center;padding:0 28px;font-size:13px}
+    #tools{left:0;right:0;justify-content:center;bottom:calc(92px + env(safe-area-inset-bottom));gap:10px}
+    #tools button{flex:1;max-width:170px;padding:12px 10px;font-size:16px}
+    .pill{padding:11px 14px} .arr{width:44px;height:44px}
+    #machine{bottom:calc(16px + env(safe-area-inset-bottom))} #machine label{font-size:12px}
+    #slider{width:84vw;height:4px} #slider::-webkit-slider-thumb{width:14px;height:34px}
+    #count{top:76px;left:0;right:0;transform:none;text-align:center;display:flex;flex-direction:column;align-items:center}
+    #count small,#stat,#legend{display:none} #num{font-size:84px;margin:0} #unit{font-size:24px;margin:0 0 6px} #bar{display:none}
+    #top .tag{display:none} #top{justify-content:center}
+  }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="scene" aria-label="3D-календарь обратного отсчёта"></canvas>
+<div id="vig"></div>
+<div id="grain"></div>
+
+<div class="hud" id="top">
+  <div class="tag">До 26 февраля</div>
+  <div id="nav">
+    <button class="pill arr" id="up" aria-label="Назад">↑</button>
+    <button class="pill" data-m="0">Декабрь</button><button class="pill" data-m="1">Январь</button><button class="pill" data-m="2">Февраль</button>
+    <button class="pill arr" id="down" aria-label="Вперёд">↓</button>
+  </div>
+</div>
+<div class="hud" id="count"><small>осталось</small><div id="num">0</div><div id="unit">дней</div><div id="bar"><b></b></div><div id="stat"></div>
+  <div id="legend"><span><i style="--c:#f6efe1"></i>рабочие <b id="lgW">0</b></span><span><i style="--c:#4f86f0"></i>выходные <b id="lgS">0</b></span><span><i style="--c:#2fbf71"></i>праздники <b id="lgH">0</b></span></div></div>
+<div class="hud" id="machine">
+  <label><span id="mlabel">машина времени</span><button id="reset" hidden>вернуться в сегодня</button><button id="undo" hidden>отменить</button><button id="clear" hidden>стереть все отметки</button></label>
+  <input id="slider" type="range" min="0" max="80" value="0" aria-label="Машина времени">
+</div>
+<div id="tools"><button id="tPen" class="on"><b>←</b> карандаш</button><button id="tEr"><b>→</b> стиралка</button></div>
+<div class="hud" id="hint">Зачеркни день: прижми там, где хочешь начать линию, и веди. Нужно две линии. Клик — подробности, правая кнопка — стереть.</div>
+<div id="tip"><b id="tipTag"></b><h3 id="tipT"></h3><p id="tipP"></p><em id="tipW"></em></div>
+<div id="loader">печатаем календарь</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ───────── даты ───────── */
+const START=new Date(2026,11,9), END=new Date(2027,1,26), DAY=864e5;
+const utc=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+const idx=d=>Math.round((utc(d)-utc(START))/DAY);          // дней от старта
+const TOTAL=idx(END)+1, LAST=TOTAL-1;                       // 80 клеток, последняя — 26 февраля
+const fromIdx=i=>new Date(START.getFullYear(),START.getMonth(),START.getDate()+i);
+const MONTHS=[{y:2026,m:11,name:'ДЕКАБРЬ'},{y:2027,m:0,name:'ЯНВАРЬ'},{y:2027,m:1,name:'ФЕВРАЛЬ'}];
+const MGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WDAY=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const WSHORT=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'];
+const plural=(n,f)=>{ const a=Math.abs(n)%100,b=a%10; return a>10&&a<20?f[2]:b>1&&b<5?f[1]:b===1?f[0]:f[2]; };
+const DAYS=['день','дня','дней'], WDAYS=['рабочий день','рабочих дня','рабочих дней'];
+// Праздники, общие для ВСЕЙ Малайзии (колонки N во всех штатах), по таблице Prime Minister's Department GI/15/2026.
+// 1 января — праздник лишь в части штатов, поэтому не включён. Строку можно удалить или добавить.
+const HOLIDAYS={'2026-12-25':'Рождество','2027-02-06':'Кит. Новый год (1-й день)','2027-02-07':'Кит. Новый год (2-й день)','2027-02-08':'Выходной взамен 7 февраля'};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const kindOf=d=>HOLIDAYS[ymd(d)]?'hol':(d.getDay()===0||d.getDay()===6)?'wkd':'work';
+const HINFO={
+  '2026-12-25':{t:'Рождество',p:'Christmas Day. Официальный выходной по всей Малайзии, во всех штатах и федеральных территориях.'},
+  '2027-02-06':{t:'Китайский Новый год',p:'Первый день лунного нового года: семейные ужины, красные конверты и танец львов. Выходной по всей стране.'},
+  '2027-02-07':{t:'Китайский Новый год',p:'Второй день праздника. Выходной во всех штатах (в Кедахе и Теренггану он считается праздником штата).'},
+  '2027-02-08':{t:'Выходной взамен',p:'7 февраля выпало на воскресенье, поэтому следующий день объявлен выходным. В Кедахе, Келантане и Теренггану не действует.'}};
+const KIND=[...Array(TOTAL)].map((_,i)=>kindOf(fromIdx(i)));
+const countAfter=(ti,k)=>{ let n=0; for(let d=Math.max(ti+1,0); d<=LAST; d++) if(KIND[d]===k) n++; return n; };
+const realToday=()=>{ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); };
+const qd=new URLSearchParams(location.search).get('date');
+let sim=null; if(qd&&/^\d{4}-\d{2}-\d{2}$/.test(qd)){ const [y,m,d]=qd.split('-').map(Number); sim=new Date(y,m-1,d); }
+const today=()=>sim||realToday();
+
+/* ───────── утилиты ───────── */
+const $=id=>document.getElementById(id);
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const smooth=(a,b,v)=>{ const t=clamp((v-a)/(b-a)); return t*t*(3-2*t); };
+const hash=(x,y)=>{ let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)|0; h=Math.imul(h^h>>>13,1274126177); return ((h^h>>>16)>>>0)/4294967296; };
+const noise=(x,y)=>{ const xi=Math.floor(x),yi=Math.floor(y); let fx=x-xi,fy=y-yi; fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1); return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; };
+function rng(seed){ let s=seed>>>0; return ()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+const mkCanvas=(w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return [c,c.getContext('2d')]; };
+const spring=(o,target,dt,k=80,c=11)=>{ const n=Math.ceil(dt/.012), h=dt/n; for(let i=0;i<n;i++){ o.v+=((target-o.x)*k-o.v*c)*h; o.x+=o.v*h; } };
+await Promise.race([Promise.all([document.fonts.load('700 100px Old Standard TT','Декабрь 0123456789'),document.fonts.load('400 60px Marck Script','Январь 2027'),document.fonts.load('700 30px PT Serif','Рабочий день'),document.fonts.load('400 30px PT Serif','Рабочий день')]),new Promise(r=>setTimeout(r,2500))]);
+
+/* ───────── размеры ───────── */
+const CELL=1, SIZE=.88, PW=8.6, PH=7.4, HOLE=.32, GRID_TOP=PH/2-1.95, NHOLES=11;
+const ZP=k=>-k*.12;
+
+function rrect(w,h,r){ const s=new THREE.Shape(),x=-w/2,y=-h/2;
+  s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.absarc(x+w-r,y+r,r,-Math.PI/2,0); s.lineTo(x+w,y+h-r); s.absarc(x+w-r,y+h-r,r,0,Math.PI/2);
+  s.lineTo(x+r,y+h); s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI); s.lineTo(x,y+r); s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5); return s; }
+
+/* ───────── чернила: маркер с «рисованием» ───────── */
+function inkTexture(strokes,size=192){
+  const data=new Uint8Array(size*size*4), segs=[]; let total=0;
+  strokes.forEach(s=>{ for(let i=0;i<s.pts.length-1;i++){ const a=s.pts[i],b=s.pts[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]); segs.push({a,b,len,start:total,w:s.w}); total+=len; } });
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+    const u=(x+.5)/size, v=(y+.5)/size; let alpha=0, bt=1;
+    const n=noise(u*55,v*55);
+    for(const s of segs){
+      const dx=s.b[0]-s.a[0], dy=s.b[1]-s.a[1];
+      const t=clamp(((u-s.a[0])*dx+(v-s.a[1])*dy)/(s.len*s.len));
+      const d=Math.hypot(u-(s.a[0]+dx*t),v-(s.a[1]+dy*t));
+      const w=s.w*(.9+.25*noise(t*3+s.start*9,3.1));
+      const a=smooth(w,w*.55,d+(n-.5)*w*.5);
+      if(a>.02){ bt=Math.min(bt,(s.start+t*s.len)/total); alpha=Math.max(alpha,a); }
+      else { const h=smooth(w*1.7,w,d)*.22; if(h>alpha&&alpha<.2) { alpha=Math.max(alpha,h); bt=Math.min(bt,(s.start+t*s.len)/total); } }
+    }
+    const i=(y*size+x)*4, streak=.55+.45*noise(u*80+v*20,v*14);
+    data[i]=streak*255; data[i+1]=bt*255; data[i+2]=0; data[i+3]=alpha*255;
+  }
+  const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; return t;
+}
+function line(R,a,b,n,bow,jit){ const pts=[], nx=-(b[1]-a[1]), ny=b[0]-a[0], l=Math.hypot(nx,ny)||1; const k=(R()-.5)*2*bow;
+  for(let i=0;i<=n;i++){ const t=i/n, o=Math.sin(Math.PI*t)*k+(R()-.5)*jit; pts.push([lerp(a[0],b[0],t)+nx/l*o,lerp(a[1],b[1],t)+ny/l*o]); } return pts; }
+const J=(R,s)=>(R()-.5)*s;
+const X_TEX=[...Array(6)].map((_,k)=>{ const R=rng(k*77+3);
+  return inkTexture([{pts:line(R,[.13+J(R,.06),.87+J(R,.06)],[.87+J(R,.06),.13+J(R,.06)],9,.05,.012),w:.045+R()*.012},
+                     {pts:line(R,[.85+J(R,.06),.89+J(R,.06)],[.15+J(R,.06),.11+J(R,.06)],9,.05,.012),w:.045+R()*.012}]); });
+const O_TEX=[...Array(3)].map((_,k)=>{ const R=rng(k*31+9), a=.12+J(R,.03), b=.88+J(R,.03), pts=[];
+  const corners=[[a,b],[b,b+J(R,.02)],[b+J(R,.02),a],[a,a-J(R,.02)],[a+J(R,.02),b+.07]];
+  for(let i=0;i<4;i++){ const seg=line(R,corners[i],corners[i+1],8,.012,.006); pts.push(...(i?seg.slice(1):seg)); }
+  return inkTexture([{pts,w:.03}]); });
+const inkVert='varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+const inkFrag=`uniform sampler2D uMap; uniform float uProg, uAlpha; uniform vec3 uA, uB; varying vec2 vUv;
+ void main(){ vec4 s=texture2D(uMap,vUv); if(s.a<.02||s.g>uProg) discard;
+  float edge=smoothstep(uProg,uProg-.03,s.g);
+  vec3 c=mix(uA,uB,s.r); c+=vec3(.35,.12,.1)*pow(s.r,5.)*s.a;
+  gl_FragColor=vec4(c,s.a*edge*uAlpha); }`;
+const inkMat=(tex,a='#8d0a18',b='#ff2a3d')=>new THREE.ShaderMaterial({vertexShader:inkVert,fragmentShader:inkFrag,transparent:true,depthWrite:false,
+  uniforms:{uMap:{value:tex},uProg:{value:0},uAlpha:{value:1},uA:{value:new THREE.Color(a)},uB:{value:new THREE.Color(b)}}});
+
+/* ───────── текстуры бумаги ───────── */
+function paper(g,w,h,base='#efe6d3',seed=1){
+  const R=rng(seed); g.fillStyle=base; g.fillRect(0,0,w,h);
+  const id=g.getImageData(0,0,w,h), d=id.data;
+  for(let i=0;i<d.length;i+=4){ const p=i/4, n=(hash(p%w,p/w|0)-.5)*14; d[i]+=n; d[i+1]+=n; d[i+2]+=n*.9; }
+  g.putImageData(id,0,0);
+  g.lineWidth=1; for(let i=0;i<w*h/900;i++){ g.strokeStyle=`rgba(${R()<.5?'120,95,60':'255,255,255'},${.03+R()*.05})`; const x=R()*w,y=R()*h,a=R()*6.28,l=6+R()*26; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); }
+}
+const S=2048/PW;
+function printPage(mi){
+  const W=2048,H=Math.round(PH*S),[c,g]=mkCanvas(W,H); paper(g,W,H,'#efe6d3',mi+4);
+  const P=(x,y)=>[(x+PW/2)*S,(PH/2-y)*S];
+  const M=MONTHS[mi];
+  // заголовок
+  g.textBaseline='alphabetic'; g.fillStyle='#17110d'; g.font=`700 ${S*.82}px Old Standard TT, Georgia, serif`; g.textAlign='left';
+  let [tx,ty]=P(-PW/2+.55,PH/2-1.12); g.fillText(M.name,tx,ty);
+  g.fillStyle='#c4202f'; g.font=`600 ${S*.62}px Marck Script, cursive`; g.textAlign='right'; [tx,ty]=P(PW/2-.5,PH/2-1.05); g.fillText(M.y,tx,ty);
+  g.strokeStyle='#17110d'; g.lineWidth=5; [tx,ty]=P(-PW/2+.55,PH/2-1.34); let [tx2]=P(PW/2-.55,0); g.beginPath(); g.moveTo(tx,ty); g.lineTo(tx2,ty); g.stroke();
+  // дни недели
+  g.textAlign='center'; g.font=`700 ${S*.2}px PT Serif, Georgia, serif`;
+  WSHORT.forEach((w,i)=>{ g.fillStyle=i>4?'#2a5ec9':'#4a3f35'; const [x,y]=P((i-3)*CELL,GRID_TOP+.3); g.fillText(w.split('').join(' '),x,y+S*.07); });
+  // ячейки-углубления
+  const off=(new Date(M.y,M.m,1).getDay()+6)%7, dim=new Date(M.y,M.m+1,0).getDate();
+  for(let i=0;i<35;i++){ const day=i-off+1; if(day<1||day>dim) continue; const [x,y]=P((i%7-3)*CELL,GRID_TOP-((i/7|0)+.5)*CELL);
+    const r=SIZE*S/2+8, gr=g.createLinearGradient(x,y-r,x,y+r); gr.addColorStop(0,'rgba(60,40,20,.38)'); gr.addColorStop(1,'rgba(255,255,255,.35)');
+    g.fillStyle=gr; g.beginPath(); g.roundRect(x-r,y-r,r*2,r*2,r*.2); g.fill(); }
+  g.font=`700 ${S*.17}px PT Serif, Georgia, serif`; g.textAlign='left'; g.textBaseline='middle';
+  [['#f6efe1','#1a1410','рабочий день'],['#d9e5fa','#2a5ec9','выходной'],['#d4eedb','#0c7a43','праздник']].forEach(([bg,fg,t],i)=>{
+    const [x,y]=P(-3.3+i*2.35,-PH/2+.2), r=S*.12; g.fillStyle=bg; g.strokeStyle=fg; g.lineWidth=3; g.beginPath(); g.roundRect(x-r,y-r,r*2,r*2,r*.3); g.fill(); g.stroke();
+    g.fillStyle='#4a3f35'; g.fillText(t,x+r*1.7,y+2); });
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;
+}
+function frontTex(day,kind,gold){
+  const s=256,[c,g]=mkCanvas(s,s);
+  if(gold){ const gr=g.createLinearGradient(0,0,s,s); gr.addColorStop(0,'#fbe28f'); gr.addColorStop(.5,'#d9a94a'); gr.addColorStop(1,'#a8751f'); g.fillStyle=gr; g.fillRect(0,0,s,s); }
+  else paper(g,s,s,kind==='hol'?'#d4eedb':kind==='wkd'?'#d9e5fa':'#f6efe1',day);
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=gold?'#3a2406':kind==='hol'?'#0c7a43':kind==='wkd'?'#2a5ec9':'#1a1410'; g.font='700 132px Old Standard TT, Georgia, serif'; g.fillText(day,s/2,s*(gold?.58:kind==='hol'?.45:.54));
+  if(gold){ g.font='700 30px PT Serif, Georgia, serif'; g.fillText('ФИНИШ',s/2,s*.15); }
+  if(kind==='hol'&&!gold){ g.font='700 34px PT Serif, Georgia, serif'; g.fillText('ПРАЗДНИК',s/2,s*.83); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;
+}
+function backCanvas(tl,tdy){
+  const s=256,[c,g]=mkCanvas(s,s), wl=countAfter(tl.d,'work'), dt=tl.date;
+  const gr=g.createLinearGradient(0,0,0,s); gr.addColorStop(0,'#241b16'); gr.addColorStop(1,'#120d0a'); g.fillStyle=gr; g.fillRect(0,0,s,s);
+  g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#f3ece0';
+  g.font='700 20px PT Serif, Georgia, serif'; g.globalAlpha=.6; g.fillText(`${WDAY[dt.getDay()].toUpperCase()}, ${dt.getDate()} ${MGEN[dt.getMonth()].toUpperCase()}`,s/2,26); g.globalAlpha=1;
+  if(tl.kind==='hol'){ g.fillStyle='#4fd68a'; g.font='700 17px PT Serif, Georgia, serif'; g.fillText('ПРАЗДНИК: '+HOLIDAYS[ymd(dt)],s/2,52); }
+  else if(tl.kind==='wkd'){ g.fillStyle='#6f9cff'; g.font='700 17px PT Serif, Georgia, serif'; g.fillText('ВЫХОДНОЙ',s/2,52); }
+  const big=(t,y,sz,col='#ff3347')=>{ g.fillStyle=col; g.font=`700 ${sz}px Old Standard TT, Georgia, serif`; g.fillText(t,s/2,y); };
+  const small=(t,y,sz=22)=>{ g.fillStyle='#f3ece0'; g.font=`600 ${sz}px Marck Script, cursive`; g.fillText(t,s/2,y); };
+  if(tl.d===LAST){ big('26',140,110,'#f2c35b'); small('тот самый день',224,34); }
+  else if(tl.d<tdy){ big('ПРОШЁЛ',118,50,'#6fd58b'); small(`до цели было ${wl} раб. дн.`,224,26); }
+  else if(tl.d===tdy){ big('СЕГОДНЯ',124,54); small(`до 26 февраля: ${wl} раб. дн.`,196,30); }
+  else { big(wl,136,112); small(plural(wl,WDAYS),194,32); small('до 26 февраля',226,28); }
+  return c;
+}
+
+/* ───────── сцена ───────── */
+const cv=$('scene');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(28,1,.1,100);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture; scene.environmentIntensity=.3;
+scene.add(new THREE.HemisphereLight('#ffe6cc','#150d0a',.55));
+const spot=new THREE.SpotLight('#ffe0b5',520,60,.62,1,1.6); spot.castShadow=true;
+spot.shadow.mapSize.set(2048,2048); spot.shadow.bias=-.0003; spot.shadow.normalBias=.015; spot.shadow.radius=5; spot.shadow.camera.near=4; spot.shadow.camera.far=30;
+scene.add(spot,spot.target);
+const rimL=new THREE.DirectionalLight('#ff5a3a',.7); rimL.position.set(-6,3,3); scene.add(rimL);
+
+// стена
+{ const [c,g]=mkCanvas(512,512); paper(g,512,512,'#201915',99);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(6,4);
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(60,40),new THREE.MeshStandardMaterial({map:t,roughness:1,color:'#8a7d70'})); wall.position.z=-.9; wall.receiveShadow=true; scene.add(wall); }
+
+const cal=new THREE.Group(); scene.add(cal);
+// картонная подложка
+{ const [c,g]=mkCanvas(512,512); paper(g,512,512,'#2a211c',55);
+  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(rrect(PW+.6,PH+.5,.18),{depth:.1,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:3,curveSegments:12}),
+    new THREE.MeshStandardMaterial({color:'#3a2e27',roughness:.85}));
+  m.position.set(0,0,-.42); m.castShadow=m.receiveShadow=true; cal.add(m); }
+const holeX=[...Array(NHOLES)].map((_,i)=>lerp(-PW/2+.55,PW/2-.55,i/(NHOLES-1)));
+const HINGE_Y=PH/2-HOLE;
+const metal=new THREE.MeshStandardMaterial({color:'#1b1b1e',metalness:.9,roughness:.3});
+holeX.forEach(x=>{ const r=new THREE.Mesh(new THREE.TorusGeometry(.27,.03,14,36),metal); r.rotation.y=Math.PI/2; r.position.set(x,HINGE_Y,ZP(1)-.0); r.castShadow=true; cal.add(r); });
+
+const pageShape=rrect(PW,PH,.14); holeX.forEach(x=>{ const h=new THREE.Path(); h.absarc(x,HINGE_Y,.23,0,Math.PI*2,true); pageShape.holes.push(h); });
+const pageGeo=new THREE.ExtrudeGeometry(pageShape,{depth:.04,bevelEnabled:false,curveSegments:10}); pageGeo.translate(0,0,-.02);
+const pageMat=new THREE.MeshStandardMaterial({color:'#ddd2bb',roughness:.9});
+const frontGeo=new THREE.PlaneGeometry(PW,PH);
+
+const bodyGeo=new THREE.ExtrudeGeometry(rrect(SIZE-.024,SIZE-.024,.1),{depth:.05,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2,curveSegments:8}); bodyGeo.translate(0,0,-.025);
+const faceGeo=new THREE.PlaneGeometry(SIZE,SIZE), inkGeo=new THREE.PlaneGeometry(1.12,1.12), ringGeo=new THREE.PlaneGeometry(1.22,1.22);
+const bodyMat=new THREE.MeshStandardMaterial({color:'#e8dfcc',roughness:.8}), bodyDim=new THREE.MeshStandardMaterial({color:'#5a5249',roughness:.9}), bodyGold=new THREE.MeshStandardMaterial({color:'#d9a94a',metalness:.7,roughness:.35}), bodyWkd=new THREE.MeshStandardMaterial({color:'#c3d3ee',roughness:.8}), bodyHol=new THREE.MeshStandardMaterial({color:'#bfe3ca',roughness:.8});
+
+const pages=[], tiles=[];
+MONTHS.forEach((M,mi)=>{
+  const page=new THREE.Group(); page.position.set(0,HINGE_Y,ZP(mi)); cal.add(page);
+  const sheet=new THREE.Group(); sheet.position.y=-HINGE_Y; page.add(sheet);   // начало координат — центр листа
+  const body=new THREE.Mesh(pageGeo,pageMat); body.castShadow=body.receiveShadow=true; sheet.add(body);
+  const front=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({map:printPage(mi),roughness:.88})); front.position.z=.0206; front.receiveShadow=true; sheet.add(front);
+  const back=new THREE.Mesh(frontGeo,new THREE.MeshStandardMaterial({color:'#e3d9c3',roughness:.9})); back.position.z=-.0206; back.rotation.y=Math.PI; sheet.add(back);
+  const off=(new Date(M.y,M.m,1).getDay()+6)%7, dim=new Date(M.y,M.m+1,0).getDate();
+  const pg={page,sheet,p:0,tiles:[]}; pages.push(pg);
+  for(let i=0;i<35;i++){
+    const day=i-off+1; if(day<1||day>dim) continue;
+    const date=new Date(M.y,M.m,day), d=idx(date), active=d>=0&&d<=LAST, gold=d===LAST, kd=kindOf(date);
+    const tile=new THREE.Group(); const tx=(i%7-3)*CELL, ty=GRID_TOP-((i/7|0)+.5)*CELL; tile.position.set(tx,ty,.02+.037); sheet.add(tile);
+    const tilt=new THREE.Group(), flipG=new THREE.Group(); tile.add(tilt); tilt.add(flipG);
+    const bm=new THREE.Mesh(bodyGeo,gold?bodyGold:!active?bodyDim:kd==='hol'?bodyHol:kd==='wkd'?bodyWkd:bodyMat); bm.castShadow=bm.receiveShadow=true; flipG.add(bm);
+    const fm=new THREE.MeshStandardMaterial({map:frontTex(day,kd,gold),roughness:gold?.4:.8,metalness:gold?.5:0,color:active?'#ffffff':'#6b645b'});
+    const fMesh=new THREE.Mesh(faceGeo,fm); fMesh.position.z=.0375; fMesh.receiveShadow=true; flipG.add(fMesh);
+    const backMat=new THREE.MeshStandardMaterial({color:'#1b1410',roughness:.7}); const bMesh=new THREE.Mesh(faceGeo,backMat); bMesh.position.z=-.0375; bMesh.rotation.x=Math.PI; flipG.add(bMesh);
+    const R=rng(d*13+7+mi);
+    const inkX=new THREE.Mesh(inkGeo,inkMat(X_TEX[(R()*6)|0])); inkX.position.z=.042; inkX.rotation.z=J(R,.2); inkX.scale.setScalar(.98+R()*.1); inkX.renderOrder=3; inkX.visible=false; flipG.add(inkX);
+    const inkO=new THREE.Mesh(ringGeo,inkMat(O_TEX[(R()*3)|0],'#a30c1c','#ff3a50')); inkO.position.z=.046; inkO.rotation.z=J(R,.06); inkO.renderOrder=4; flipG.add(inkO);
+    const glow=null; if(gold) fm.emissive.set('#7a4a05');
+    const tl={day,d,active,gold,kind:kd,date,tile,tilt,flipG,tx,ty,fm,backMat,inkX,inkO,glow,
+      press:0,hv:0,tiltX:0,tiltY:0,flip:{x:0,v:0},flipT:0,ink:0,inkT:0,strokes:[],scrubP:-1,inkSpeed:0,inkDelay:0,circ:0,circT:0,circDelay:0,back:null,dirty:true,page:mi};
+    pg.tiles.push(tl); tiles.push(tl);
+  }
+});
+tiles.sort((a,b)=>a.d-b.d);
+
+
+/* ───────── состояние ───────── */
+const KEY='calendar-3d:ink:v3'; const marks=new Set();
+const save=()=>{ const o={}; tiles.forEach(t=>{ if(t.strokes.length) o[t.d]=t.strokes; }); try{ localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){} };
+let inside=false, tipFor=null; const tipEl=document.getElementById('tip'), _tp=new THREE.Vector3(), _tv=new THREE.Vector3();
+let cur=0, want=0, turn=null, lastMove=-1e9, mouse={x:0,y:0}, ms={x:0,y:0}, flipped=null, wasHover=null;
+let viewW=1, viewH=1;
+function resize(){
+  const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
+  const fitH=Math.max(PH*1.22,(PW*1.16)/camera.aspect), dist=fitH/2/Math.tan(THREE.MathUtils.degToRad(14));
+  camera.position.set(0,0,dist); camera.updateProjectionMatrix();
+  cal.position.x=camera.aspect>1.5?fitH*camera.aspect*.075:0; cal.position.y=camera.aspect<.9?-fitH*.04:0;
+}
+addEventListener('resize',resize); resize();
+
+function applyDate(first){
+  const ti=idx(today());
+  const mm=ti<0?0:ti>LAST?2:clamp(MONTHS.findIndex(M=>{ const d=fromIdx(ti); return d.getFullYear()===M.y&&d.getMonth()===M.m; }),0,2);
+  const target=(first||sim)?mm:want;   // страница, которая будет на экране
+  tiles.forEach(t=>{
+    if(!t.active) return;
+    const isToday=t.d===ti;
+    if(isToday&&t.circT===0){ t.circT=1; t.circDelay=(first?1.2:.2); } else if(!isToday&&t.circT===1){ t.circT=0; t.circDelay=0; }
+    if(t.page!==target){ t.circ=t.circT; t.circDelay=0; }   // скрытые страницы обновляются мгновенно
+    t.dirty=true;
+  });
+  // HUD
+  refreshHud();
+  if(first||sim) goPage(mm,first);
+  const real=idx(realToday()); $('slider').value=clamp(ti,0,80);
+  $('mlabel').textContent=sim&&idx(sim)!==real?`машина времени: ${sim.getDate()} ${MGEN[sim.getMonth()]} ${sim.getFullYear()}`:'машина времени';
+  $('reset').hidden=!(sim&&idx(sim)!==real);
+}
+const remain=k=>{ let n=0; for(let d=0;d<LAST;d++) if(KIND[d]===k&&!marks.has(d)) n++; return n; };
+function refreshHud(){ const ti=idx(today()), left=clamp(LAST-ti,0,LAST), wl=remain('work');
+  tweenNum(wl); $('unit').textContent=ti>=LAST?(ti>LAST?'дата уже наступила':'сегодня тот самый день'):plural(wl,WDAYS);
+  $('lgW').textContent=wl; $('lgS').textContent=remain('wkd'); $('lgH').textContent=remain('hol');
+  $('stat').textContent=`До 26 февраля: ${left} ${plural(left,DAYS)}. Зачёркнуто: ${marks.size} из ${TOTAL}`;
+  $('bar').firstElementChild.style.width=marks.size/TOTAL*100+'%'; $('clear').hidden=!tiles.some(t=>t.strokes.length);
+  $('hint').classList.toggle('off',tiles.some(t=>t.strokes.length)); $('undo').hidden=!markLog.length; }
+$('clear').onclick=()=>{ if(!marks.size||!confirm('Стереть все отметки?')) return; markLog.length=0; tiles.forEach(t=>{ if(t.strokes.length){ setStrokes(t,[]); t.press=.5; } }); save(); refreshHud(); };
+const markLog=[];
+function _unused(t){ t.inkX.material.uniforms.uMap.value=X_TEX[(Math.random()*X_TEX.length)|0]; t.inkX.rotation.z=(Math.random()-.5)*.4; t.inkX.scale.setScalar(.95+Math.random()*.12); }
+function drawStrokes(t,live){
+  const all=live?[...t.strokes,live]:t.strokes;
+  if(!t.sm){ t.sm=new THREE.Mesh(inkGeo,inkMat(null)); t.sm.material.uniforms.uProg.value=1.02; t.sm.position.z=.043; t.sm.renderOrder=3; t.inkX.parent.add(t.sm); }
+  t.sm.visible=all.length>0; if(!all.length) return;
+  const U=(x,y)=>[x/1.12+.5,y/1.12+.5];
+  const tex=inkTexture(all.map((st,k)=>{ const R=rng(t.d*13+k*7+1); return {pts:line(R,U(st[0],st[1]),U(st[2],st[3]),6,.03,.006),w:.04}; }),live?144:192);
+  if(t.stex) t.stex.dispose(); t.stex=tex; t.sm.material.uniforms.uMap.value=tex; }
+const strokeLen=t=>t.strokes.reduce((a,q)=>a+Math.hypot(q[2]-q[0],q[3]-q[1]),0);
+const isFull=t=>t.strokes.length>=2&&strokeLen(t)>=.55;
+function setStrokes(t,list){ t.strokes=list; if(isFull(t)){ marks.add(t.d); t.inkT=1; } else { marks.delete(t.d); t.inkT=0; } drawStrokes(t); }
+function completeMark(t){ marks.add(t.d); markLog.push(t); t.inkT=1; t.press=.8; save(); refreshHud(); }
+function eraseMark(t){ if(!t.strokes.length) return;
+  if(marks.has(t.d)&&marks.has(t.d+1)){ nudge('Стереть можно только последний зачёркнутый день'); return; } for(let i=markLog.length-1;i>=0;i--) if(markLog[i]===t) markLog.splice(i,1);
+  setStrokes(t,[]); t.press=.6; save(); refreshHud(); }
+$('undo').onclick=()=>{ const t=markLog[markLog.length-1]; if(t) eraseMark(t); };
+addEventListener('keydown',e=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); const t=markLog[markLog.length-1]; if(t) eraseMark(t); } });
+let numShown=0, numTimer=0;
+function tweenNum(to){ cancelAnimationFrame(numTimer); const from=numShown, t0=performance.now(), dur=first_load?1400:600;
+  const f=n=>{ const p=clamp((n-t0)/dur), e=1-Math.pow(1-p,3); numShown=Math.round(lerp(from,to,e)); $('num').textContent=numShown; if(p<1) numTimer=requestAnimationFrame(f); }; numTimer=requestAnimationFrame(f); }
+let first_load=true;
+function goPage(i,instant){ i=clamp(i,0,2); want=i; document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===want));
+  if(instant){ cur=want; turn=null; pages.forEach((q,k)=>q.p=k<cur?1:0); } }
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>goPage(+b.dataset.m));
+$('up').onclick=()=>goPage(want-1); $('down').onclick=()=>goPage(want+1);
+addEventListener('keydown',e=>{ if(['ArrowDown','PageDown'].includes(e.key)) goPage(want+1); if(['ArrowUp','PageUp'].includes(e.key)) goPage(want-1); });
+let acc=0,lock=0,accT; addEventListener('wheel',e=>{ e.preventDefault(); const d=e.deltaY*(e.deltaMode===1?30:1); clearTimeout(accT); accT=setTimeout(()=>acc=0,160);
+  if(performance.now()<lock) return; acc+=d; if(Math.abs(acc)>40){ goPage(want+Math.sign(acc)); acc=0; lock=performance.now()+1000; } },{passive:false});
+$('slider').addEventListener('input',e=>{ sim=fromIdx(+e.target.value); applyDate(false); });
+$('reset').onclick=()=>{ sim=null; applyDate(false); goPage(MONTHS.findIndex(M=>M.m===realToday().getMonth())); };
+setInterval(()=>{ if(!sim){ const k=idx(realToday()); if(k!==lastDay){ lastDay=k; applyDate(false); } } },15000);
+let lastDay=idx(realToday());
+
+/* ───────── указатель ───────── */
+const ndc=new THREE.Vector2(), ray=new THREE.Raycaster(), pl=new THREE.Plane(), nrm=new THREE.Vector3(), wp=new THREE.Vector3(), hitW=new THREE.Vector3();
+let down=null;
+document.documentElement.addEventListener('pointerleave',()=>inside=false);
+addEventListener('pointermove',e=>{ inside=e.pointerType!=='touch'; mouse.x=e.clientX/innerWidth*2-1; mouse.y=-(e.clientY/innerHeight)*2+1; lastMove=performance.now(); });
+let tool='pen';
+function setTool(k){ tool=k; $('tPen').classList.toggle('on',k==='pen'); $('tEr').classList.toggle('on',k==='erase'); cv.classList.toggle('erase',k==='erase'); }
+$('tPen').onclick=()=>setTool('pen'); $('tEr').onclick=()=>setTool('erase');
+addEventListener('keydown',e=>{ if(e.metaKey||e.ctrlKey||e.altKey) return; if(e.key==='ArrowLeft') setTool('pen'); if(e.key==='ArrowRight') setTool('erase'); });
+let erasing=false, erasedAny=false;
+const ER_R=.13;
+function eraseAt(t){
+  const c=tilePoint(t); if(!c||!t.strokes.length) return;
+  if(marks.has(t.d+1)){ nudge('Стереть можно только последний зачёркнутый день'); return; }
+  const out=[]; let changed=false;
+  for(const q of t.strokes){ const N=28, dx=q[2]-q[0], dy=q[3]-q[1]; let run=null;
+    const flush=()=>{ if(run&&Math.hypot(run[2]-run[0],run[3]-run[1])>=.07) out.push(run.map(v=>Math.round(v*1000)/1000)); run=null; };
+    for(let i=0;i<=N;i++){ const x=q[0]+dx*i/N, y=q[1]+dy*i/N;
+      if(Math.hypot(x-c[0],y-c[1])<ER_R){ changed=true; flush(); } else if(!run) run=[x,y,x,y]; else { run[2]=x; run[3]=y; } }
+    flush(); }
+  if(!changed) return;
+  t.strokes=out; erasedAny=true;
+  if(marks.has(t.d)&&!isFull(t)){ marks.delete(t.d); t.inkT=0; for(let i=markLog.length-1;i>=0;i--) if(markLog[i]===t) markLog.splice(i,1); refreshHud(); }
+  drawStrokes(t); }
+let scrub=null;   // {t, start:[x,y], end:[x,y], on}
+const MIN_LINE=.3;
+const canMark=t=>t.d===0||marks.has(t.d-1);
+let hintTimer=0; function nudge(msg){ const h=$('hint'); h.textContent=msg; h.classList.remove('off'); h.classList.add('warn'); clearTimeout(hintTimer); hintTimer=setTimeout(()=>{ h.classList.remove('warn'); h.textContent=HINT; refreshHud(); },2600); }
+const HINT=$('hint').textContent;
+cv.addEventListener('pointerdown',e=>{
+  mouse.x=e.clientX/innerWidth*2-1; mouse.y=-(e.clientY/innerHeight)*2+1; lastMove=performance.now();
+  down={x:e.clientX,y:e.clientY,t:performance.now()};
+  if(flipped){ closeFlip(); down=null; return; }
+  const t=pickTile(mouse.x,mouse.y);
+  if(e.shiftKey){ if(t) eraseMark(t); down=null; return; }
+  if(tool==='erase'){ erasing=true; erasedAny=false; down=null; if(t) eraseAt(t); return; }
+  if(!t) return;
+  if(!isFull(t)&&!canMark(t)){ t.press=1; nudge('Сначала зачеркни предыдущий день'); down=null; return; }
+  const pt=tilePoint(t); if(!pt) return;
+  scrub={t,start:pt,end:pt,on:false,full:isFull(t)}; cv.setPointerCapture(e.pointerId); });
+addEventListener('pointermove',()=>{
+  if(erasing){ const t=pickTile(mouse.x,mouse.y); if(t) eraseAt(t); return; }
+  if(!scrub||scrub.full) return; const pt=tilePoint(scrub.t); if(!pt) return;
+  scrub.end=pt; if(Math.hypot(pt[0]-scrub.start[0],pt[1]-scrub.start[1])>.06) scrub.on=true;
+  if(scrub.on) drawStrokes(scrub.t,[scrub.start[0],scrub.start[1],pt[0],pt[1]]); });
+cv.addEventListener('pointercancel',()=>{ scrub=null; down=null; erasing=false; tiles.forEach(t=>{ if(t.sm) drawStrokes(t); }); });
+cv.addEventListener('pointerup',e=>{
+  if(erasing){ erasing=false; if(erasedAny){ save(); refreshHud(); } return; }
+  if(scrub){ const {t,on,start,end,full}=scrub; scrub=null; down=null;
+    if(on){ const len=Math.hypot(end[0]-start[0],end[1]-start[1]);
+      if(len>=MIN_LINE){ t.strokes.push([start[0],start[1],end[0],end[1]].map(v=>Math.round(v*1000)/1000)); if(isFull(t)) completeMark(t); else { drawStrokes(t); save(); } }
+      else drawStrokes(t);
+      return; }
+    if(full||!t.strokes.length||true) showDetails(t); return; }
+  if(!down) return; const dx=e.clientX-down.x, dy=e.clientY-down.y;
+  if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.5) goPage(want+(dy<0?1:-1)); down=null; });
+cv.addEventListener('contextmenu',e=>{ e.preventDefault(); mouse.x=e.clientX/innerWidth*2-1; mouse.y=-(e.clientY/innerHeight)*2+1; const t=pickTile(mouse.x,mouse.y); if(t) eraseMark(t); });
+function closeFlip(){ if(flipped){ flipped.flipT=0; flipped=null; } }
+const _pn=new THREE.Vector3(), _pw=new THREE.Vector3(), _ph=new THREE.Vector3(), _pp=new THREE.Plane(), _pr=new THREE.Raycaster(), _pv=new THREE.Vector2();
+function sheetPoint(nx,ny){
+  const pg=pages[cur]; if(turn||cur!==want) return null;
+  _pv.set(nx,ny); _pr.setFromCamera(_pv,camera); pg.sheet.updateWorldMatrix(true,false);
+  _pn.set(0,0,1).transformDirection(pg.sheet.matrixWorld); _pw.setFromMatrixPosition(pg.sheet.matrixWorld); _pp.setFromNormalAndCoplanarPoint(_pn,_pw);
+  if(!_pr.ray.intersectPlane(_pp,_ph)) return null; return pg.sheet.worldToLocal(_ph);
+}
+function pickTile(nx,ny){
+  const l=sheetPoint(nx,ny); if(!l) return null;
+  const c=Math.floor(l.x/CELL+3.5), r=Math.floor((GRID_TOP-l.y)/CELL); if(c<0||c>6||r<0||r>4) return null;
+  const tl=pages[cur].tiles.find(t=>Math.abs(t.tx-(c-3))<.01&&Math.abs(t.ty-(GRID_TOP-(r+.5)))<.01); return tl&&tl.active?tl:null;
+}
+function tilePoint(t){ const l=sheetPoint(mouse.x,mouse.y); if(!l) return null; return [clamp(l.x-t.tx,-.6,.6),clamp(l.y-t.ty,-.6,.6)]; }
+function showDetails(t){
+  if(t.dirty||!t.back){ t.back=new THREE.CanvasTexture(backCanvas(t,idx(today()))); t.back.colorSpace=THREE.SRGBColorSpace; t.back.anisotropy=8; t.backMat.map=t.back; t.backMat.color.set('#fff'); t.backMat.needsUpdate=true; t.dirty=false; }
+  t.flipT=Math.PI; flipped=t; }
+
+/* ───────── кадр ───────── */
+let last=performance.now(), T0=last;
+function frame(now){
+  const dt=Math.min(.25,(now-last)/1000), time=(now-T0)/1000; last=now;
+  // курсор или «автопилот»
+  const idle=!inside&&now-lastMove>3500, tgx=idle?Math.sin(time*.45)*.55:mouse.x, tgy=idle?Math.cos(time*.32)*.3:mouse.y;
+  const k=1-Math.exp(-dt*(idle?1.5:10)); ms.x+=(tgx-ms.x)*k; ms.y+=(tgy-ms.y)*k;
+  cal.rotation.y+=((ms.x*.13)-cal.rotation.y)*(1-Math.exp(-dt*4));
+  cal.rotation.x+=((-.03-ms.y*.09+Math.sin(time*.7)*.006)-cal.rotation.x)*(1-Math.exp(-dt*4));
+  // листы
+  // 1) если надо перелистнуть, сначала дожидаемся, пока перевёрнутая плитка ляжет обратно
+  if(!turn&&cur!==want){ closeFlip();
+    if(!tiles.some(t=>t.flip.x>.03||Math.abs(t.flip.v)>.2)){ const dir=Math.sign(want-cur); turn={page:dir>0?cur:cur-1,dir,t:0,dur:1.05}; } }
+  // 2) лист поворачивается по плавной кривой, строго по одному, поднимаясь к камере и никогда не заходя внутрь соседнего
+  if(turn){ turn.t=Math.min(1,turn.t+dt/turn.dur); const t=turn.t, e=t*t*t*(t*(6*t-15)+10), q=pages[turn.page];
+    q.p=turn.dir>0?e:1-e; if(t>=1){ q.p=turn.dir>0?1:0; cur+=turn.dir; turn=null; } }
+  pages.forEach((q,i)=>{ const p=q.p, sq=1-smooth(.6,1,p);
+    q.page.rotation.x=-Math.PI*p; q.page.position.z=ZP(i)+Math.sin(Math.PI*p)*.5;
+    q.page.scale.y=Math.max(sq,1e-4); q.page.visible=sq>.002; });
+  const pg=pages[cur], settled=!turn&&cur===want;
+  // точка под курсором на листе
+  ndc.set(ms.x,ms.y); ray.setFromCamera(ndc,camera);
+  cal.updateMatrixWorld(true); pg.sheet.updateWorldMatrix(true,false);
+  nrm.set(0,0,1).transformDirection(pg.sheet.matrixWorld); wp.setFromMatrixPosition(pg.sheet.matrixWorld); pl.setFromNormalAndCoplanarPoint(nrm,wp);
+  let lx=99,ly=99, hit=ray.ray.intersectPlane(pl,hitW);
+  if(hit){ const loc=pg.sheet.worldToLocal(hitW.clone()); lx=loc.x; ly=loc.y; }
+  // прожектор
+  if(hit){ spot.target.position.lerp(hitW,1-Math.exp(-dt*9)); }
+  spot.position.set(spot.target.position.x*.35+cal.position.x*.3-1.5,spot.target.position.y*.35+4.5,10.5);
+  spot.intensity=520+Math.sin(time*9)*4;
+  // плитки
+  const hovered=idle?null:pickTile(mouse.x,mouse.y);
+  wasHover=hovered; cv.classList.toggle('hand',!!hovered);
+  const info=hovered&&hovered.kind==='hol'&&flipped!==hovered?HINFO[ymd(hovered.date)]:null;
+  if(info){
+    if(tipFor!==hovered){ tipFor=hovered; const rel=hovered.d-idx(today()), dt=hovered.date;
+      $('tipTag').textContent='Праздник по всей Малайзии'; $('tipT').textContent=info.t; $('tipP').textContent=info.p;
+      $('tipW').textContent=`${WDAY[dt.getDay()]}, ${dt.getDate()} ${MGEN[dt.getMonth()]}: `+(rel>0?`через ${rel} ${plural(rel,DAYS)}`:rel===0?'сегодня':'уже прошёл');
+      tipEl.classList.remove('on'); void tipEl.offsetWidth; }
+    hovered.tile.getWorldPosition(_tp);
+    _tv.copy(_tp); _tv.y+=.55; _tv.project(camera); const topY=(1-_tv.y)/2*innerHeight, px=(_tv.x+1)/2*innerWidth;
+    _tv.copy(_tp); _tv.y-=.55; _tv.project(camera); const botY=(1-_tv.y)/2*innerHeight;
+    const below=topY<tipEl.offsetHeight+70, w=tipEl.offsetWidth, x=clamp(px,w/2+10,innerWidth-w/2-10);
+    tipEl.classList.toggle('below',below);
+    tipEl.style.transform=`translate(${x-w/2}px,${below?botY+14:topY-tipEl.offsetHeight-14}px) rotate(${below?1.2:-1.2}deg)`;
+    tipEl.classList.add('on');
+  } else { tipEl.classList.remove('on'); tipFor=null; }
+  const ti=idx(today());
+  tiles.forEach(t=>{
+    const on=t.page===cur&&settled&&hit;
+    const dx=lx-t.tx, dy=ly-t.ty, w=on?Math.exp(-(dx*dx+dy*dy)/1.3):0;
+    t.press*=Math.exp(-dt*9);
+    const tl=(t.active?.012:0)+(t.d===ti?.035:0)+(t.gold?.05:0)+w*.2*(t.active?1:.3)+(t===hovered?.1:0)-t.press*.07;
+    t.hv+=(tl-t.hv)*(1-Math.exp(-dt*12));
+    const ax=on?clamp(-dy*.5*w,-.3,.3):0, ay=on?clamp(dx*.5*w,-.3,.3):0;
+    t.tiltX+=(ax-t.tiltX)*(1-Math.exp(-dt*12)); t.tiltY+=(ay-t.tiltY)*(1-Math.exp(-dt*12));
+    spring(t.flip,t.flipT,dt,95,11);
+    const fl=t.flip.x;
+    t.tilt.position.z=t.hv+Math.sin(clamp(fl/Math.PI)*Math.PI)*.75; t.tilt.rotation.set(t.tiltX,t.tiltY,0); t.flipG.rotation.x=fl;
+    // чернила
+    const live=t.page===cur&&settled;   // крестики рисуются только на открытой странице, не во время листания
+    if(false){} else if(!live){ t.ink=t.inkT; } else if(t.inkDelay>0) t.inkDelay-=dt; else if(t.ink!==t.inkT){ const sp=t.inkT>t.ink?(t.inkSpeed||1.7):4.5; t.ink=t.inkT>t.ink?Math.min(t.inkT,t.ink+dt*sp):Math.max(t.inkT,t.ink-dt*sp); }
+    if(!live){} else if(t.circDelay>0) t.circDelay-=dt; else if(t.circ!==t.circT){ const sp=t.circT>t.circ?1.3:5; t.circ=t.circT>t.circ?Math.min(1,t.circ+dt*sp):Math.max(0,t.circ-dt*sp); }
+    
+    t.inkO.material.uniforms.uProg.value=t.circ*1.02; t.inkO.visible=t.circ>0.001; if(t.circ>0) t.inkO.material.uniforms.uAlpha.value=.85+Math.sin(time*3)*.15;
+    if(t.active&&!t.gold) t.fm.color.setScalar(lerp(1,.6,smooth(0,1,t.ink)));
+    if(t.gold) t.fm.emissiveIntensity=.35+Math.sin(time*2.2)*.25;
+  });
+  renderer.render(scene,camera);
+}
+try{ const saved=JSON.parse(localStorage.getItem(KEY)||'{}'); tiles.forEach(t=>{ const v=saved[t.d]; if(Array.isArray(v)&&v.every(q=>Array.isArray(q)&&q.length===4)){ setStrokes(t,v.slice(0,2)); t.ink=t.inkT; } }); }catch(e){}
+refreshHud();
+applyDate(true); first_load=false;
+document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===want));
+renderer.setAnimationLoop(frame);
+setTimeout(()=>$('loader').classList.add('done'),250); setTimeout(()=>$('loader').remove(),1300);
+console.log('календарь готов за',Math.round(performance.now()),'мс; клеток:',TOTAL);
+window.__cal={goPage,applyDate,setDate:s=>{const [y,m,d]=s.split('-').map(Number); sim=new Date(y,m-1,d); applyDate(false);},tiles};
+</script>
+</body>
+</html>
