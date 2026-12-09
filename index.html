@@ -261,8 +261,8 @@ function backCanvas(tl,tdy){
 
 /* ───────── сцена ───────── */
 const cv=$('scene');
-const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
 const TOUCH=matchMedia('(pointer:coarse)').matches;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,logarithmicDepthBuffer:TOUCH,precision:'highp'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?3:2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 renderer.shadowMap.enabled=!TOUCH; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
