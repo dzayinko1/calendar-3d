@@ -348,7 +348,14 @@ function resize(){
 }
 addEventListener('resize',resize); resize();
 
+function autoCross(first){
+  if(sim) return; const ti=idx(realToday()); let ch=false;
+  tiles.forEach(t=>{ if(!t.active||t.gold||t.d>=ti||isFull(t)) return; const R=rng(t.d*31+5), j=()=>(R()-.5)*.08;
+    setStrokes(t,[[-.4+j(),-.4+j(),.4+j(),.4+j()],[.4+j(),-.4+j(),-.4+j(),.4+j()].map(v=>Math.round(v*1000)/1000)].map(q=>q.map(v=>Math.round(v*1000)/1000)));
+    if(first) t.ink=t.inkT; ch=true; });
+  if(ch) save(); }
 function applyDate(first){
+  autoCross(first);
   const ti=idx(today());
   const mm=ti<0?0:ti>LAST?2:clamp(MONTHS.findIndex(M=>{ const d=fromIdx(ti); return d.getFullYear()===M.y&&d.getMonth()===M.m; }),0,2);
   const target=(first||sim)?mm:want;   // страница, которая будет на экране
